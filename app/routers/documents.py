@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.sessions import get_db
 from app.deps import get_current_user
 from app.models.document import Document
+from app.models.tag import Tag
 from app.models.user import User
 from app.schemas.document import (
     DocumentCreate,
@@ -12,6 +13,7 @@ from app.schemas.document import (
     DocumentRead,
     DocumentUpdate,
 )
+from app.services.tags import get_or_create_tags
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -38,10 +40,12 @@ async def create_document(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    tags = await get_or_create_tags(db, current_user.id, data.tags)
     document = Document(
         user_id=current_user.id,
         title=data.title,
         content=data.content,
+        tags=tags,
     )
     db.add(document)
     await db.commit()
@@ -53,17 +57,22 @@ async def create_document(
 async def list_documents(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    tag: str | None = Query(default=None, max_length=50),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    filters = [Document.user_id == current_user.id]
+    if tag:
+        filters.append(Document.tags.any(Tag.name == tag.strip().lower()))
+    
     total = await db.scalar(
         select(func.count())
         .select_from(Document)
-        .where(Document.user_id == current_user.id)
+        .where(*filters)
     )
     result = await db.scalars(
         select(Document)
-        .where(Document.user_id == current_user.id)
+        .where(*filters)
         .order_by(Document.created_at.desc(), Document.id.desc())
         .limit(limit)
         .offset(offset)
@@ -88,8 +97,13 @@ async def update_document(
     db: AsyncSession = Depends(get_db),
 ):
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    tag_names = changes.pop("tags", None)
+
     for field, value in changes.items():
         setattr(document, field, value)
+    if tag_names is not None:
+        document.tags = await get_or_create_tags(db, document.user_id, tag_names)
+
     await db.commit()
     await db.refresh(document)
     return document

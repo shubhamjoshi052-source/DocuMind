@@ -3,12 +3,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.sessions import get_db
-from app.routers import auth, documents
+from app.routers import auth, documents, tags
 
 app = FastAPI(title="DocuMind")
 
 app.include_router(auth.router)
 app.include_router(documents.router)
+app.include_router(tags.router)
 
 @app.get("/health")
 async def health():
