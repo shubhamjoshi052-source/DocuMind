@@ -1,4 +1,6 @@
 # DocuMind
+<img width="982" height="607" alt="docs" src="https://github.com/user-attachments/assets/a3b8a5fa-5d55-4684-b30a-2c15c6360ca1" />
+
 
 ![CI](https://github.com/shubhamjoshi052-source/DocuMind/actions/workflows/ci.yml/badge.svg)
 
